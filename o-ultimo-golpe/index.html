@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>O Último Golpe</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:Inter,system-ui,sans-serif}
+  #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  #c{display:block}
+  #ui{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;cursor:pointer;background:rgba(0,0,0,.35);transition:opacity .4s}
+  #ui.hidden{opacity:0;pointer-events:none}
+  #ui span{color:#f4efe6;font-weight:800;letter-spacing:.2em;font-size:18px;border:2px solid #e0362b;padding:16px 28px;background:rgba(0,0,0,.5)}
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="ui"><span>▶ O ÚLTIMO GOLPE</span></div>
+<audio id="audio" src="audio.mp3" preload="auto"></audio>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

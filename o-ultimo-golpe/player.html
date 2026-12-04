@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>O Último Golpe</title>
+<style>
+/* VOICE: cinema de luta, escuro e direto
+   IDEA: uma tela de cinema vertical com seletor de projeção
+   PICTURE: o próprio filme, ocupando a altura toda
+   COLOUR and TYPE: preto, branco-quimono #f4efe6, vermelho #e0362b; Inter Display
+   LAYOUT: palco vertical central, barra de modos fina no topo */
+:root{color-scheme:dark;--bg:#050507;--ink:#f4efe6;--red:#e0362b;--mute:#8d877d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 "Inter",system-ui,sans-serif;overflow:hidden}
+header{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;gap:10px;align-items:center;justify-content:center;padding:10px;flex-wrap:wrap;background:linear-gradient(#050507ee,#05050700)}
+header h1{font-size:15px;margin:0 8px 0 0;letter-spacing:.04em;font-weight:800}
+header h1 b{color:var(--red)}
+.tab{font:600 14px "Inter",sans-serif;color:var(--ink);background:#15151a;border:1px solid #2a2a31;border-radius:999px;padding:0 16px;min-height:40px;cursor:pointer}
+.tab[aria-pressed=true]{background:var(--red);border-color:var(--red)}
+.tab:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+main{position:fixed;inset:60px 0 28px;display:flex;align-items:center;justify-content:center}
+video{max-height:100%;max-width:100%;aspect-ratio:9/16;background:#000;box-shadow:0 0 60px #e0362b22}
+#stage{position:fixed;inset:60px 0 28px;display:none;align-items:center;justify-content:center}
+#stage canvas{box-shadow:0 0 60px #e0362b22}
+#ui{position:fixed;inset:60px 0 28px;display:none;align-items:center;justify-content:center;cursor:pointer}
+#ui span{font-weight:800;letter-spacing:.12em;border:2px solid var(--red);padding:14px 24px;background:#000a}
+#ui.hidden{display:none!important}
+footer{position:fixed;bottom:0;left:0;right:0;text-align:center;color:var(--mute);font-size:13px;padding:6px}
+body.live main{display:none}body.live #stage{display:flex}body.live #ui{display:flex}
+</style>
+</head>
+<body>
+<header>
+  <h1>O ÚLTIMO <b>GOLPE</b></h1>
+  <button class="tab" id="bVideo" aria-pressed="true">Vídeo MP4</button>
+  <button class="tab" id="bLive" aria-pressed="false">3D em tempo real</button>
+</header>
+<main><video id="vid" src="o_ultimo_golpe.mp4" poster="poster.jpg" controls playsinline preload="metadata"></video></main>
+<div id="stage"></div>
+<div id="ui"><span>▶ Assistir em 3D</span></div>
+<audio id="audio" src="audio.mp3" preload="auto"></audio>
+<footer>Animação 3D procedural em Three.js · 1080×1920 · 30 fps · 12 s</footer>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }</script>
+<script>
+{
+  const bV = document.getElementById('bVideo'), bL = document.getElementById('bLive'), vid = document.getElementById('vid');
+  let loaded = false;
+  bL.addEventListener('click', () => {
+    vid.pause(); document.body.classList.add('live'); bL.setAttribute('aria-pressed', 'true'); bV.setAttribute('aria-pressed', 'false');
+    if (!loaded) { loaded = true; window.__W = 720; window.__H = 1280; import('./src/main.js').then(() => dispatchEvent(new Event('resize'))); }
+  });
+  bV.addEventListener('click', () => {
+    document.body.classList.remove('live'); bV.setAttribute('aria-pressed', 'true'); bL.setAttribute('aria-pressed', 'false');
+    const a = document.getElementById('audio'); a.pause();
+  });
+}
+</script>
+</body>
+</html>
