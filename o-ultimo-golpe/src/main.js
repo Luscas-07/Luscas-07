@@ -6,13 +6,14 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Fighter, solvePose, newPose } from './fighter.js';
-import { buildChoreo } from './choreo.js';
+import { buildStory } from './story.js';
+import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { makeTrack, warp, unwarp, clamp, timeSpeed } from './anim.js';
 
 const Q = new URLSearchParams(location.search);
 const W = +(Q.get('w') || window.__W || 1080), H = +(Q.get('h') || window.__H || 1920);
 const RENDER = Q.has('render');
-const DURATION = 12, FPS = 30, CUT = 11.8;
+const FPS = 30;
 
 // ---------------------------------------------------------------- renderer
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
@@ -135,7 +136,7 @@ function buildArena() {
     const count = Math.floor((2 * Math.PI * r) / 0.52);
     for (let i = 0; i < count && c < n; i++) {
       const a = (i / count) * Math.PI * 2 + t * 0.13;
-      if (srand(c * 3.1) < 0.12) continue;
+      if (srand((t * 1000 + i) * 3.1 + 0.5) < 0.12) continue;
       const jitter = (srand(c * 1.7) - 0.5) * 0.12;
       crowd.push({ a: a + jitter * 0.05, r: r + jitter, y, ph: srand(c * 9.3) * 6.28, s: 0.92 + srand(c * 4.4) * 0.16 });
       const hue = srand(c * 2.2);
@@ -230,6 +231,7 @@ const crowdLight = new THREE.PointLight(0x6d4b8f, 60, 18, 2); crowdLight.positio
 const fill = new THREE.DirectionalLight(0xffe7d0, 0.25); scene.add(fill, fill.target);
 const impactLight = new THREE.PointLight(0xffd2a0, 0, 4, 2); scene.add(impactLight);
 const faceLight = new THREE.SpotLight(0xffe6cc, 0, 6, 0.35, 0.9, 2); scene.add(faceLight, faceLight.target);
+const faceLight2 = new THREE.PointLight(0xffe2c4, 0, 3, 2); scene.add(faceLight2);
 
 // ---------------------------------------------------------------- fighters
 const davi = new Fighter({
@@ -242,68 +244,157 @@ const leo = new Fighter({
 });
 scene.add(davi.group, leo.group);
 
-const C = buildChoreo();
+const C = buildStory();
 window.__choreo = C;
+const DURATION = C.END, CUT = C.CUT, T3 = C.T3;
+const o1 = (x) => unwarp(C.tau1 + x), o2 = (x) => unwarp(C.tau2 + x);
+const camB = new THREE.PerspectiveCamera(30, W / (H / 2), 0.05, 80);
 
 // ---------------------------------------------------------------- camera shots (output time)
+// abs:   absolute camera keys {p, l, fov}
+// rel:   relative to the fight frame (midpoint of the fighters, axis Davi -> Léo):
+//        az = 0 perpendicular on the +z side, az > 0 swings behind Léo, az < 0 behind Davi
+// face:  portrait of one fighter (az around his facing direction)
+// split: two stacked portraits
+const R = (t, az, dist, h, lh, la, fov, e) => ({ t, az, dist, h, lh, la, fov, e });
+const F = (t, az, dist, h, lh, fov) => ({ t, az, dist, h, lh, fov });
 const shots = [
+  { t0: 0, t1: 2.75, type: 'split', views: [
+    { who: 'leo', keys: [F(0, 0.3, 1.4, -0.02, -0.05, 32), F(2.75, 0.2, 1.2, -0.02, -0.04, 32)] },
+    { who: 'davi', keys: [F(0, -0.3, 1.4, -0.02, -0.05, 32), F(2.75, -0.2, 1.2, -0.02, -0.04, 32)] }] },
+  { t0: 2.75, t1: o1(0.95), type: 'rel', keys: [
+    R(2.75, 0.05, 6.4, 3.6, 0.85, 0, 42), R(4.6, -0.62, 3.9, 1.35, 1.0, 0, 40, 'inOut'), R(o1(0.95), -0.78, 3.2, 1.15, 1.05, 0.1, 38)] },
+  { t0: o1(0.95), t1: o1(1.9), type: 'rel', keys: [
+    R(o1(0.95), -1.12, 2.0, 1.45, 1.22, 0.4, 38), R(o1(1.9), -1.05, 1.75, 1.4, 1.2, 0.35, 36)] },
+  { t0: o1(1.9), t1: o1(2.34), type: 'rel', keys: [
+    R(o1(1.9), 0.92, 2.3, 0.85, 1.0, -0.05, 36), R(o1(2.34), 0.88, 2.15, 0.88, 1.02, -0.05, 35)] },
+  { t0: o1(2.34), t1: o1(3.45), type: 'rel', keys: [
+    R(o1(2.34), 1.0, 2.3, 1.3, 1.12, -0.25, 40), R(o1(2.9), 0.95, 2.45, 1.28, 1.1, -0.35, 42), R(o1(3.45), 0.9, 2.7, 1.25, 1.1, -0.3, 42)] },
+  { t0: o1(3.45), t1: o1(4.72), type: 'rel', keys: [
+    R(o1(3.45), -1.05, 2.9, 1.25, 1.15, 0.2, 38), R(o1(4.72), -0.7, 2.4, 1.3, 1.25, 0.35, 34)] },
+  { t0: o1(4.72), t1: C.E1, type: 'face', who: 'leo', keys: [F(o1(4.72), 0.35, 1.25, 0.0, -0.08, 34), F(C.E1, 0.3, 1.05, 0.0, -0.06, 32)] },
+  // ---- round 2
+  { t0: C.T2, t1: o2(1.25), type: 'rel', keys: [
+    R(C.T2, Math.PI - 0.92, 3.1, 1.4, 1.12, -0.2, 38), R(o2(1.25), Math.PI - 0.98, 2.7, 1.35, 1.15, -0.15, 36)] },
+  { t0: o2(1.25), t1: o2(1.88), type: 'rel', keys: [
+    R(o2(1.25), -2.25, 2.7, 1.0, 1.0, 0.2, 40), R(o2(1.88), -2.3, 2.55, 1.0, 1.0, 0.2, 40)] },
+  { t0: o2(1.88), t1: o2(2.52), type: 'rel', keys: [
+    R(o2(1.88), -0.98, 2.45, 1.05, 1.1, 0.25, 36), R(o2(2.52), -0.9, 2.3, 1.0, 1.05, 0.25, 35)] },
+  { t0: o2(2.52), t1: o2(3.0), type: 'rel', keys: [
+    R(o2(2.52), Math.PI - 0.55, 2.1, 0.45, 0.68, 0.2, 44), R(o2(3.0), Math.PI - 0.5, 2.2, 0.5, 0.72, 0.25, 44)] },
+  { t0: o2(3.0), t1: C.E2, type: 'rel', keys: [
+    R(o2(3.0), -1.05, 2.3, 1.42, 1.2, 0.5, 36), R(C.E2, -0.98, 2.0, 1.45, 1.25, 0.45, 30)] },
+  // ---- final round (the original 12 s scene, absolute)
   { t0: 0, t1: 2.0, keys: [
     { t: 0, p: [-3.5, 0.55, 2.2], l: [-0.35, 1.0, 0.0], fov: 50 },
-    { t: 2.0, p: [-2.2, 1.05, 3.45], l: [0.05, 1.05, 0.0], fov: 46 }] },
+    { t: 2.0, p: [-2.2, 1.05, 3.45], l: [0.05, 1.05, 0.0], fov: 46 }], off: T3 },
   { t0: 2.0, t1: 3.95, keys: [
     { t: 2.0, p: [2.2, 1.55, 1.75], l: [-0.55, 1.2, -0.15], fov: 42 },
     { t: 2.7, p: [1.6, 1.5, 1.55], l: [-0.75, 1.22, -0.2], fov: 40 },
-    { t: 3.95, p: [1.4, 1.45, 1.45], l: [-0.8, 1.15, -0.25], fov: 41 }] },
+    { t: 3.95, p: [1.4, 1.45, 1.45], l: [-0.8, 1.15, -0.25], fov: 41 }], off: T3 },
   { t0: 3.95, t1: 7.0, keys: [
     { t: 3.95, p: [-0.15, 1.05, -3.4], l: [-0.42, 1.1, -0.15], fov: 44 },
     { t: 4.92, p: [-0.35, 1.08, -3.05], l: [-0.5, 1.15, -0.2], fov: 42 },
     { t: 5.7, p: [-0.6, 1.1, -3.3], l: [-0.5, 1.05, -0.12], fov: 46 },
-    { t: 7.0, p: [-0.65, 1.12, -3.25], l: [-0.5, 1.05, -0.1], fov: 46 }] },
+    { t: 7.0, p: [-0.65, 1.12, -3.25], l: [-0.5, 1.05, -0.1], fov: 46 }], off: T3 },
   { t0: 7.0, t1: 10.4, keys: [
     { t: 7.0, p: [-1.4, 0.65, 2.9], l: [-0.65, 1.0, -0.1], fov: 46 },
     { t: 7.9, p: [-1.0, 0.72, 2.85], l: [-0.55, 1.05, -0.1], fov: 44 },
     { t: 8.3, p: [-0.62, 0.8, 2.75], l: [-0.42, 1.08, -0.1], fov: 42 },
-    { t: 8.8, p: [-0.2, 0.85, 2.5], l: [0.0, 1.08, -0.05], fov: 42 },
-    { t: 9.6, p: [-1.75, 1.2, 1.5], l: [0.45, 0.95, -0.05], fov: 48 },
-    { t: 10.4, p: [-2.5, 1.35, 0.45], l: [0.55, 0.72, -0.12], fov: 48 }] },
+    { t: 8.8, p: [-0.1, 0.88, 2.55], l: [0.32, 1.02, -0.05], fov: 42 },
+    { t: 9.6, p: [-1.75, 1.2, 1.5], l: [0.75, 0.88, -0.05], fov: 48 },
+    { t: 10.4, p: [-2.5, 1.35, 0.45], l: [0.55, 0.72, -0.12], fov: 48 }], off: T3 },
   { t0: 10.4, t1: 12, keys: [
     { t: 10.4, p: [0.6, 1.42, 0.5], l: [-0.67, 1.5, -0.14], fov: 38 },
-    { t: 11.8, p: [-0.02, 1.6, 0.12], l: [-0.67, 1.57, -0.14], fov: 32 }] },
+    { t: 11.8, p: [-0.02, 1.6, 0.12], l: [-0.67, 1.57, -0.14], fov: 32 }], off: T3, closeUp: true },
 ];
+const mkTrack = (keys, fields) => makeTrack(Object.fromEntries(fields.map((f) => [f, keys[0][f]])),
+  keys.map((k) => ({ t: k.t, f: Object.fromEntries(fields.map((f) => [f, k[f]])), e: k.e || null })));
 for (const s of shots) {
-  const seq = s.keys.map((k) => ({ t: k.t, f: { p: k.p, l: k.l, fov: k.fov }, e: k.e || null }));
-  s.track = makeTrack({ p: s.keys[0].p, l: s.keys[0].l, fov: s.keys[0].fov }, seq);
+  if (s.off !== undefined) {
+    s.t0 += s.off; s.t1 += s.off; s.type = 'abs';
+    s.keys = s.keys.map((k) => ({ ...k, t: k.t + s.off }));
+    s.track = mkTrack(s.keys, ['p', 'l', 'fov']);
+  } else if (s.type === 'rel') s.track = mkTrack(s.keys, ['az', 'dist', 'h', 'lh', 'la', 'fov']);
+  else if (s.type === 'face') s.track = mkTrack(s.keys, ['az', 'dist', 'h', 'lh', 'fov']);
+  else if (s.type === 'split') for (const v of s.views) v.track = mkTrack(v.keys, ['az', 'dist', 'h', 'lh', 'fov']);
 }
-const shakes = [
-  { t: unwarp(C.tB), amp: 0.035, dur: 0.35 },
-  { t: unwarp(C.tK), amp: 0.06, dur: 0.6 },
-  { t: unwarp(C.fallT), amp: 0.022, dur: 0.3 },
-  { t: unwarp(C.slapT), amp: 0.028, dur: 0.35 },
-];
+const shakes = [];
+for (const f of C.fx) if (f.type === 'impact') shakes.push({ t: unwarp(f.t), amp: f.big ? 0.06 : 0.02 + 0.016 * f.size, dur: f.big ? 0.6 : 0.33 });
+shakes.push({ t: unwarp(C.fallT), amp: 0.022, dur: 0.3 }, { t: unwarp(C.slapT), amp: 0.028, dur: 0.35 });
 function noise1(x) { const i = Math.floor(x), f = x - i, a = srand(i), b = srand(i + 1); const u = f * f * (3 - 2 * f); return (a + (b - a) * u) * 2 - 1; }
 
-function updateCamera(t) {
-  const s = shots.find((s) => t >= s.t0 && t < s.t1) || shots[shots.length - 1];
-  const k = s.track(t);
-  const p = new THREE.Vector3().fromArray(k.p), l = new THREE.Vector3().fromArray(k.l);
-  // handheld drift
+// smoothed fight frame (midpoint + axis), window clamped to the shot so cuts never leak
+function fightFrame(t, s) {
+  let mx = 0, mz = 0, ux = 0, uz = 0, n = 0;
+  for (let i = -2; i <= 2; i++) {
+    const tt = clamp(t + i * 0.12, s.t0, s.t1 - 0.001), tau = warp(tt);
+    const a = C.davi(tau).pos, b = C.leo(tau).pos, w = 3 - Math.abs(i);
+    mx += (a[0] + b[0]) * 0.5 * w; mz += (a[1] + b[1]) * 0.5 * w; ux += (b[0] - a[0]) * w; uz += (b[1] - a[1]) * w; n += w;
+  }
+  const ul = Math.hypot(ux, uz) || 1;
+  return { m: new THREE.Vector3(mx / n, 0, mz / n), u: new THREE.Vector3(ux / ul, 0, uz / ul), nrm: new THREE.Vector3(-uz / ul, 0, ux / ul) };
+}
+function relCam(k, fr) {
+  const dir = fr.nrm.clone().multiplyScalar(Math.cos(k.az)).addScaledVector(fr.u, Math.sin(k.az));
+  const p = fr.m.clone().addScaledVector(dir, k.dist); p.y = k.h;
+  const l = fr.m.clone().addScaledVector(fr.u, k.la); l.y = k.lh;
+  return { p, l, fov: k.fov };
+}
+function faceCam(k, who, t) {
+  const tau = warp(t);
+  const me = (who === 'leo' ? C.leo : C.davi)(tau), op = (who === 'leo' ? C.davi : C.leo)(tau);
+  const head = new THREE.Vector3(me.pos[0], me.hipY + 0.66, me.pos[1]);
+  const f = new THREE.Vector3(op.pos[0] - me.pos[0], 0, op.pos[1] - me.pos[1]).normalize();
+  const side = new THREE.Vector3(-f.z, 0, f.x);
+  const p = head.clone().addScaledVector(f, Math.cos(k.az) * k.dist).addScaledVector(side, Math.sin(k.az) * k.dist); p.y += k.h;
+  const l = head.clone(); l.y += k.lh;
+  return { p, l, fov: k.fov, head };
+}
+function placeCam(cam, c, t, shake = true) {
+  const p = c.p.clone(), l = c.l.clone();
   const hh = 0.012;
   p.x += noise1(t * 0.7 + 11) * hh; p.y += noise1(t * 0.6 + 23) * hh; p.z += noise1(t * 0.65 + 37) * hh;
   l.x += noise1(t * 0.5 + 51) * hh * 0.6; l.y += noise1(t * 0.55 + 63) * hh * 0.6;
   let roll = noise1(t * 0.4 + 5) * 0.006;
-  for (const sk of shakes) {
+  if (shake) for (const sk of shakes) {
     const dt = t - sk.t; if (dt < 0 || dt > sk.dur * 3) continue;
     const a = sk.amp * Math.exp(-dt / sk.dur * 2.2);
     p.x += noise1(dt * 38 + 1) * a; p.y += noise1(dt * 41 + 7) * a; l.x += noise1(dt * 36 + 3) * a * 0.6; l.y += noise1(dt * 39 + 9) * a * 0.6;
     roll += noise1(dt * 30 + 17) * a * 0.5;
   }
-  camera.position.copy(p); camera.lookAt(l); camera.rotateZ(roll);
-  camera.fov = k.fov; camera.updateProjectionMatrix();
-  camera.updateMatrixWorld(true);
-  fill.position.copy(p).add(new THREE.Vector3(0, 1.5, 0)); fill.target.position.copy(l);
-  const close = clamp((t - 10.4) / 0.3, 0, 1);
-  faceLight.intensity = close * 9; faceLight.position.copy(p).add(new THREE.Vector3(0.1, 0.9, 0.9)); faceLight.target.position.copy(l);
-  rimRed.intensity = 170 - close * 110;
+  cam.position.copy(p); cam.up.set(0, 1, 0); cam.lookAt(l); cam.rotateZ(roll);
+  cam.fov = c.fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+}
+let curShot = null;
+function updateCamera(t) {
+  const s = shots.find((s) => t >= s.t0 && t < s.t1) || shots[shots.length - 1];
+  curShot = s;
+  let c, views = null;
+  if (s.type === 'abs') { const k = s.track(t); c = { p: new THREE.Vector3().fromArray(k.p), l: new THREE.Vector3().fromArray(k.l), fov: k.fov }; }
+  else if (s.type === 'rel') c = relCam(s.track(t), fightFrame(t, s));
+  else if (s.type === 'face') c = faceCam(s.track(t), s.who, t);
+  else if (s.type === 'split') {
+    const a = faceCam(s.views[0].track(t), s.views[0].who, t), b = faceCam(s.views[1].track(t), s.views[1].who, t);
+    camera.aspect = W / (H / 2); placeCam(camera, a, t, false);
+    camB.aspect = W / (H / 2); placeCam(camB, b, t + 3.7, false);
+    views = [{ cam: camera, rect: [0, H / 2, W, H / 2] }, { cam: camB, rect: [0, 0, W, H / 2] }];
+    c = a;
+  }
+  if (!views) { camera.aspect = W / H; placeCam(camera, c, t); views = [{ cam: camera, rect: [0, 0, W, H] }]; }
+  viewsPass.views = views;
+  fill.position.copy(c.p).add(new THREE.Vector3(0, 1.5, 0)); fill.target.position.copy(c.l);
+  // soft beauty light for close-ups / portraits
+  const close = s.closeUp ? clamp((t - s.t0) / 0.3, 0, 1) : (s.type === 'face' || s.type === 'split') ? 0.75 : 0;
+  faceLight.intensity = close * 9;
+  faceLight.position.copy(c.p).add(new THREE.Vector3(0.1, 0.9, 0.9)); faceLight.target.position.copy(c.l);
+  faceLight2.intensity = 0;
+  if (s.type === 'split') {
+    const a = viewsPass.views[0].cam, b = viewsPass.views[1].cam;
+    faceLight.intensity = 7; faceLight.position.copy(a.position).add(new THREE.Vector3(0, 0.6, 0)); faceLight.target.position.copy(faceCam(s.views[0].track(t), 'leo', t).head);
+    faceLight2.intensity = 0.8; faceLight2.position.copy(b.position).add(new THREE.Vector3(0, 0.5, 0));
+  }
+  rimRed.intensity = 170 - (s.closeUp ? close * 110 : 0);
   return s;
 }
 
@@ -363,11 +454,7 @@ function makeTrail(color) {
   });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh); return mesh;
 }
-const trails = [
-  { mesh: makeTrail(0xffd9b0), who: 'leo', a: 'wrR', b: 'elbR', t0: 2.45, t1: 2.72, w: 0.35, str: 0.18 },
-  { mesh: makeTrail(0xffc9a0), who: 'leo', a: 'ankleR', b: 'kneeR', t0: 4.6, t1: C.tB + 0.01, w: 0.4, str: 0.2 },
-  { mesh: makeTrail(0xcfe0ff), who: 'davi', a: 'ankleR', b: 'kneeR', t0: 7.5, t1: C.tK + 0.01, w: 0.4, str: 0.22 },
-];
+const trails = C.trails.map((tr) => ({ ...tr, mesh: makeTrail(tr.who === 'davi' ? 0xcfe0ff : 0xffc9a0) }));
 
 function rng(s) { let x = s >>> 0 || 1; return () => ((x = (x * 1103515245 + 12345) >>> 0) / 4294967296); }
 function updateFX(tau, t) {
@@ -460,7 +547,20 @@ function updateTrails(tau, tracks) {
 const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: +(Q.get('msaa') || 4) });
 const composer = new EffectComposer(renderer, rt);
 composer.setPixelRatio(1); composer.setSize(W, H);
-composer.addPass(new RenderPass(scene, camera));
+class ViewsPass extends Pass {
+  constructor() { super(); this.needsSwap = false; this.views = []; }
+  render(renderer, writeBuffer, readBuffer) {
+    renderer.setRenderTarget(readBuffer); renderer.setClearColor(0x000000, 1); renderer.clear();
+    for (const v of this.views) {
+      readBuffer.viewport.set(...v.rect); readBuffer.scissor.set(...v.rect); readBuffer.scissorTest = true;
+      renderer.setRenderTarget(readBuffer); renderer.render(scene, v.cam);
+    }
+    readBuffer.viewport.set(0, 0, W, H); readBuffer.scissor.set(0, 0, W, H); readBuffer.scissorTest = false;
+    renderer.setRenderTarget(readBuffer);
+  }
+}
+const viewsPass = new ViewsPass();
+composer.addPass(viewsPass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), 0.32, 0.45, 0.92);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
@@ -489,49 +589,158 @@ const grade = new ShaderPass({
       col *= mix(0.55, 1.0, v);
       col += uFlash*vec3(1.0,0.95,0.88);
       col += (hash(uv*uRes + fract(uTime*7.31)*100.0)-0.5)*0.035;
+      col *= (1.0-uFade);
       vec4 ov = texture2D(tOverlay, uv);
       col = mix(col, ov.rgb, ov.a*uOverlay);
-      col *= (1.0-uFade);
       gl_FragColor = vec4(clamp(col,0.0,1.0),1.0);
     }`,
 });
 grade.uniforms.tOverlay.value = overlayTex; // ShaderPass clones uniforms: re-bind the live texture
 composer.addPass(grade);
 
-// ---------------------------------------------------------------- overlay (title + names)
+// ---------------------------------------------------------------- overlay (broadcast graphics)
+const GOLD = '#d9b26a', CREAM = '#f4efe6', RED = '#e0362b';
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+const win = (t, a, b, fi = 0.25, fo = 0.25) => clamp((t - a) / fi, 0, 1) * clamp((b - t) / fo, 0, 1);
+function txt(s, x, y, size, color, o = {}) {
+  const sc = W / 1080;
+  octx.save();
+  octx.globalAlpha = o.a ?? 1; octx.textAlign = o.align || 'center'; octx.textBaseline = o.base || 'alphabetic';
+  octx.font = `${o.w || 800} ${size * sc}px ${o.mono ? '"JetBrains Mono", monospace' : '"Inter Display", "Inter", sans-serif'}`;
+  octx.letterSpacing = `${(o.ls || 0) * sc}px`;
+  if (o.shadow !== false) { octx.shadowColor = 'rgba(0,0,0,0.65)'; octx.shadowBlur = (o.blur || 18) * sc; }
+  if (o.scale && o.scale !== 1) { octx.translate(x, y); octx.scale(o.scale, o.scale); x = 0; y = 0; }
+  octx.fillStyle = color; octx.fillText(s, x, y);
+  octx.restore();
+}
+function rect(x, y, w, h, color, a = 1) { octx.save(); octx.globalAlpha = a; octx.fillStyle = color; octx.fillRect(x, y, w, h); octx.restore(); }
+function scoreAt(t) {
+  let d = 0, l = 0, ko = false;
+  for (const s of C.score) if (s.t <= t) { if (s.who === 'D') d++; else if (s.who === 'L') l++; else ko = true; }
+  return { d, l, ko };
+}
+function lastScore(t) { let r = null; for (const s of C.score) if (s.t <= t) r = s; return r; }
+const inCard = (t) => C.cards.find((c) => t >= c.t0 && t < c.t1);
+
+function drawPlate(y0, name, nick, color, alpha, slide, alignLeft) {
+  const sc = W / 1080, x = alignLeft ? 70 * sc - (1 - slide) * 300 * sc : W - 70 * sc + (1 - slide) * 300 * sc;
+  const al = alignLeft ? 'left' : 'right';
+  rect(alignLeft ? x : x - 12 * sc, y0 - 128 * sc, 12 * sc, 150 * sc, color, alpha);
+  const tx = alignLeft ? x + 34 * sc : x - 34 * sc;
+  txt(nick, tx, y0 - 92 * sc, 26, GOLD, { a: alpha, align: al, w: 700, ls: 8 });
+  txt(name, tx, y0 + 6 * sc, 112, CREAM, { a: alpha, align: al, w: 900, ls: 2 });
+}
+
 function drawOverlay(t, Sd, Sl) {
   octx.clearRect(0, 0, W, H);
-  let any = false;
   const sc = W / 1080;
-  const titleA = clamp((t - 0.25) / 0.5, 0, 1) * clamp((1.95 - t) / 0.35, 0, 1);
-  if (titleA > 0) {
+  let any = false;
+  const card = inCard(t);
+  if (card) {
     any = true;
-    octx.save(); octx.globalAlpha = titleA; octx.textAlign = 'center';
-    octx.fillStyle = 'rgba(0,0,0,0.0)';
-    octx.font = `600 ${26 * sc}px "Inter", sans-serif`; octx.letterSpacing = `${12 * sc}px`;
-    octx.fillStyle = '#d9b26a'; octx.fillText('ARENA CENTRAL  ·  FINAL', W / 2, H * 0.115);
-    octx.font = `900 ${104 * sc}px "Inter Display", "Inter", sans-serif`; octx.letterSpacing = `${4 * sc}px`;
-    octx.shadowColor = 'rgba(0,0,0,0.6)'; octx.shadowBlur = 30 * sc;
-    const y = H * 0.175 + (1 - titleA) * 20 * sc;
-    octx.fillStyle = '#f4efe6'; octx.fillText('O ÚLTIMO', W / 2, y);
-    octx.fillStyle = '#e0362b'; octx.fillText('GOLPE', W / 2, y + 104 * sc);
-    octx.restore();
+    const k = t - card.t0, out = clamp((card.t1 - t) / 0.2, 0, 1);
+    if (card.kind === 'round') {
+      const s = scoreAt(card.t0);
+      const a = easeOut(k / 0.35) * out;
+      const lw = easeOut((k - 0.1) / 0.5) * 520 * sc;
+      rect(W / 2 - lw / 2, H * 0.535, lw, 6 * sc, RED, out);
+      txt('ROUND', W / 2, H * 0.4, 46, GOLD, { a, w: 700, ls: 26 });
+      const big = card.n === 3 ? 'FINAL' : String(card.n);
+      txt(big, W / 2, H * 0.515, card.n === 3 ? 190 : 300, card.n === 3 ? RED : CREAM, { a, w: 900, scale: 1.25 - 0.25 * easeOut(k / 0.4) });
+      const a2 = easeOut((k - 0.45) / 0.35) * out;
+      txt('PLACAR', W / 2, H * 0.6, 26, GOLD, { a: a2, w: 700, ls: 10 });
+      txt(`DAVI  ${s.d}  ×  ${s.l}  LÉO`, W / 2, H * 0.645, 54, CREAM, { a: a2, w: 800, ls: 4 });
+      if (card.n === 3) txt('quem acertar agora, leva o título', W / 2, H * 0.69, 30, 'rgba(244,239,230,0.75)', { a: a2, w: 500 });
+    } else {
+      const a = easeOut((k - 0.15) / 0.5);
+      txt('O ÚLTIMO', W / 2, H * 0.33, 92, CREAM, { a, w: 900, ls: 4 });
+      txt('GOLPE', W / 2, H * 0.33 + 96 * sc, 92, RED, { a, w: 900, ls: 4 });
+      const a2 = easeOut((k - 0.7) / 0.4);
+      rect(W / 2 - 40 * sc, H * 0.47, 80 * sc, 5 * sc, GOLD, a2);
+      txt('VENCEDOR POR IPPON', W / 2, H * 0.53, 30, GOLD, { a: a2, w: 700, ls: 10 });
+      txt('DAVI', W / 2, H * 0.62, 150, CREAM, { a: a2, w: 900, ls: 6, scale: 1.12 - 0.12 * easeOut((k - 0.7) / 0.5) });
+      const a3 = easeOut((k - 1.3) / 0.4);
+      txt('chute giratório no round final', W / 2, H * 0.67, 32, 'rgba(244,239,230,0.8)', { a: a3, w: 500 });
+      txt(`placar final  ·  DAVI ${scoreAt(t).d} × ${scoreAt(t).l} LÉO  ·  IPPON`, W / 2, H * 0.71, 24, 'rgba(217,178,106,0.85)', { a: a3, w: 600, ls: 2 });
+    }
+    overlayTex.needsUpdate = true;
+    return true;
   }
-  const nameA = clamp((t - 0.7) / 0.35, 0, 1) * clamp((1.95 - t) / 0.3, 0, 1);
-  if (nameA > 0) {
+  // ---- intro: split-screen plates
+  if (t < 2.8) {
     any = true;
-    for (const [S, name, sub, color, dx] of [[Sd, 'DAVI', 'quimono branco', '#f4efe6', -1], [Sl, 'LÉO', 'quimono preto', '#e0362b', 1]]) {
-      const p = S.headPos.clone().add(new THREE.Vector3(0, 0.32, 0)).project(camera);
-      const x = (p.x * 0.5 + 0.5) * W, y = (-p.y * 0.5 + 0.5) * H;
-      octx.save(); octx.globalAlpha = nameA; octx.textAlign = 'center';
-      octx.font = `800 ${44 * sc}px "Inter Display", "Inter", sans-serif`; octx.letterSpacing = `${6 * sc}px`;
-      octx.shadowColor = 'rgba(0,0,0,0.7)'; octx.shadowBlur = 16 * sc;
-      octx.fillStyle = color; octx.fillText(name, x, y);
-      octx.fillRect(x - 28 * sc, y + 14 * sc, 56 * sc, 4 * sc);
-      octx.restore();
+    const a = win(t, 0.15, 2.75, 0.3, 0.2);
+    // divider + VS
+    const dv = easeOut((t - 0.1) / 0.45);
+    rect(W / 2 - (W / 2) * dv, H / 2 - 4 * sc, W * dv, 8 * sc, '#0a0a0c', a);
+    rect(W / 2 - (W / 2) * dv, H / 2 - 1.5 * sc, W * dv, 3 * sc, GOLD, a);
+    const vs = easeOut((t - 0.85) / 0.3) * win(t, 0.85, 2.75, 0.01, 0.2);
+    if (vs > 0) {
+      octx.save(); octx.globalAlpha = vs; octx.translate(W / 2, H / 2); octx.rotate(Math.PI / 4);
+      octx.fillStyle = '#0a0a0c'; octx.fillRect(-58 * sc, -58 * sc, 116 * sc, 116 * sc);
+      octx.strokeStyle = GOLD; octx.lineWidth = 4 * sc; octx.strokeRect(-58 * sc, -58 * sc, 116 * sc, 116 * sc); octx.restore();
+      txt('VS', W / 2, H / 2 + 22 * sc, 62, CREAM, { a: vs, w: 900, scale: 1.4 - 0.4 * easeOut((t - 0.85) / 0.3), shadow: false });
+    }
+    drawPlate(H * 0.455, 'LÉO', '“O FURACÃO”  ·  QUIMONO PRETO', RED, a * win(t, 0.3, 2.75, 0.3, 0.2), easeOut((t - 0.3) / 0.45), true);
+    drawPlate(H * 0.955, 'DAVI', '“A TÉCNICA”  ·  QUIMONO BRANCO', CREAM, a * win(t, 0.6, 2.75, 0.3, 0.2), easeOut((t - 0.6) / 0.45), false);
+    txt('ARENA CENTRAL  ·  DISPUTA DO TÍTULO', W / 2, 92 * sc, 24, GOLD, { a: a * 0.95, w: 700, ls: 8 });
+  }
+  // ---- title over the crane shot
+  const ta = win(t, 3.0, 4.75, 0.45, 0.35);
+  if (ta > 0) {
+    any = true;
+    const y = H * 0.16 + (1 - easeOut((t - 3.0) / 0.6)) * 24 * sc;
+    txt('O ÚLTIMO', W / 2, y, 108, CREAM, { a: ta, w: 900, ls: 4, blur: 30 });
+    txt('GOLPE', W / 2, y + 108 * sc, 108, RED, { a: ta, w: 900, ls: 4, blur: 30 });
+    txt('3 ROUNDS  ·  1 CAMPEÃO', W / 2, y + 168 * sc, 26, GOLD, { a: ta, w: 700, ls: 10 });
+  }
+  // ---- round start slams
+  for (const r of C.rounds) {
+    const k = t - r.t0;
+    if (k < 0 || k > 1.1) continue;
+    any = true;
+    const a = clamp(k / 0.08, 0, 1) * clamp((1.1 - k) / 0.25, 0, 1);
+    const sl = 1.6 - 0.6 * easeOut(k / 0.22);
+    if (r.n === 1) txt('ROUND 1', W / 2, H * 0.74, 64, GOLD, { a, w: 800, ls: 14, scale: 1 + (sl - 1) * 0.5 });
+    txt('LUTE!', W / 2, H * 0.82, 150, CREAM, { a, w: 900, ls: 4, scale: sl, blur: 34 });
+  }
+  // ---- score bug
+  const inRound = C.rounds.find((r) => t >= r.t0 && t < r.t1);
+  const bugA = inRound ? clamp((t - inRound.t0 - 0.2) / 0.3, 0, 1) * (inRound.n === 3 ? clamp((T3 + 10.3 - t) / 0.3, 0, 1) : 1) : 0;
+  if (bugA > 0) {
+    any = true;
+    const s = scoreAt(t), last = lastScore(t);
+    const pop = (who) => (last && last.who === who && t - last.t < 0.5 ? 1 + 0.45 * Math.exp(-(t - last.t) * 7) : 1);
+    const cx = W / 2, cy = 120 * sc, bw = 640 * sc, bh = 82 * sc;
+    rect(cx - bw / 2, cy - bh / 2, bw, bh, 'rgba(8,8,11,0.78)', bugA);
+    rect(cx - bw / 2, cy - bh / 2, 8 * sc, bh, CREAM, bugA);
+    rect(cx + bw / 2 - 8 * sc, cy - bh / 2, 8 * sc, bh, RED, bugA);
+    rect(cx - 62 * sc, cy - bh / 2, 124 * sc, bh, 'rgba(217,178,106,0.16)', bugA);
+    txt('DAVI', cx - bw / 2 + 30 * sc, cy + 13 * sc, 36, CREAM, { a: bugA, align: 'left', w: 800, ls: 3, shadow: false });
+    txt('LÉO', cx + bw / 2 - 30 * sc, cy + 13 * sc, 36, CREAM, { a: bugA, align: 'right', w: 800, ls: 3, shadow: false });
+    txt(String(s.d), cx - 100 * sc, cy + 16 * sc, 48, CREAM, { a: bugA, w: 900, scale: pop('D'), shadow: false });
+    txt(String(s.l), cx + 100 * sc, cy + 16 * sc, 48, RED, { a: bugA, w: 900, scale: pop('L'), shadow: false });
+    txt(inRound.n === 3 ? 'FINAL' : `R${inRound.n}`, cx, cy - 2 * sc, 22, GOLD, { a: bugA, w: 800, ls: 4, shadow: false });
+    // round clock (cosmetic)
+    const clock = Math.max(0, 90 - (t - inRound.t0) * 1.0 - (inRound.n - 1) * 0);
+    const mm = Math.floor(clock / 60), ss = Math.floor(clock % 60);
+    txt(`${mm}:${String(ss).padStart(2, '0')}`, cx, cy + 26 * sc, 22, CREAM, { a: bugA * 0.85, w: 600, mono: true, shadow: false });
+    // point callout
+    if (last && last.who !== 'KO' && t - last.t < 1.3) {
+      const k = t - last.t, ca = clamp(k / 0.08, 0, 1) * clamp((1.3 - k) / 0.3, 0, 1);
+      const who = last.who === 'D' ? 'DAVI' : 'LÉO', col = last.who === 'D' ? CREAM : RED;
+      txt(`+1  ${who}`, last.who === 'D' ? cx - bw / 4 : cx + bw / 4, cy + bh / 2 + 52 * sc + (1 - easeOut(k / 0.3)) * -20 * sc, 38, col, { a: ca, w: 900, ls: 3 });
     }
   }
-  overlayTex.needsUpdate = true;
+  // ---- IPPON slam on the fall
+  const ip = unwarp(C.slapT) - 0.05, k = t - ip;
+  if (k >= 0 && t < T3 + 10.38) {
+    any = true;
+    const a = clamp(k / 0.06, 0, 1) * clamp((T3 + 10.38 - t) / 0.15, 0, 1);
+    txt('IPPON!', W / 2, H * 0.2, 170, RED, { a, w: 900, ls: 6, scale: 1.5 - 0.5 * easeOut(k / 0.2), blur: 40 });
+    txt('PONTO DECISIVO  ·  DAVI', W / 2, H * 0.2 + 62 * sc, 30, CREAM, { a: a * easeOut((k - 0.2) / 0.3), w: 700, ls: 8 });
+  }
+  if (any) overlayTex.needsUpdate = true;
   return any;
 }
 
@@ -552,7 +761,43 @@ function withIdle(P, tau, ph) {
 }
 function headTarget(P) { return new THREE.Vector3(P.pos[0], P.hipY + 0.62, P.pos[1]); }
 
+// crowd photo flashes
+const FLASH_N = 70;
+const flashPts = makePoints(FLASH_N, THREE.AdditiveBlending);
+const flashSeats = Array.from({ length: FLASH_N }, (_, i) => arena.crowd[Math.floor(srand(i * 7.7 + 3) * arena.crowd.length)]);
+window.__fs = { n: flashSeats.filter(Boolean).length, len: arena.crowd.length };
+const impactsOut = C.fx.filter((f) => f.type === 'impact').map((f) => ({ t: unwarp(f.t), big: !!f.big, s: f.size }));
+function excitement(t) {
+  let e = 0.15;
+  for (const f of impactsOut) { const dt = t - f.t; if (dt > -0.1 && dt < 3.5) e += (f.big ? 1.0 : 0.35 + 0.2 * f.s) * Math.exp(-Math.max(0, dt) / (f.big ? 1.6 : 0.9)); }
+  if (t > unwarp(C.slapT)) e += 0.55;
+  for (const r of C.rounds) { const dt = t - r.t0; if (dt > 0 && dt < 1.2) e += 0.3 * (1 - dt / 1.2); }
+  return clamp(e, 0, 1.3);
+}
+function updateFlashes(t, excite) {
+  const a = flashPts.geometry.attributes, fr = Math.floor(t * 30);
+  for (let i = 0; i < FLASH_N; i++) {
+    const c = flashSeats[i], h = srand(i * 13.1 + fr * 0.917);
+    const on = h < 0.006 + excite * 0.035;
+    a.aAlpha.array[i] = on ? 0.9 : 0;
+    a.position.array.set([Math.cos(c.a) * (c.r - 0.15), c.y + 0.95 * c.s, Math.sin(c.a) * (c.r - 0.15)], i * 3);
+    a.aSize.array[i] = 0.32; a.aColor.array.set([1, 0.97, 0.92], i * 3);
+  }
+  for (const k of ['position', 'aSize', 'aAlpha', 'aColor']) a[k].needsUpdate = true;
+}
+
 export function renderFrame(t) {
+  const g = grade.uniforms;
+  const card = inCard(t);
+  if (card) {
+    // black card: skip the 3D scene entirely
+    viewsPass.enabled = false; bloom.enabled = false;
+    g.uOverlay.value = drawOverlay(t, null, null) ? 1 : 0;
+    g.uTime.value = t; g.uFlash.value = 0; g.uCA.value = 0; g.uFade.value = 1; g.uSat.value = 1;
+    composer.render();
+    viewsPass.enabled = true; bloom.enabled = true;
+    return;
+  }
   const tau = warp(t);
   const Pd = withIdle(C.davi(tau), tau, 0.0), Pl = withIdle(C.leo(tau), tau, 1.9);
   solvePose(Pd, headTarget(Pl), poseD);
@@ -561,14 +806,16 @@ export function renderFrame(t) {
   const dt = 0.05;
   const vel = (tr, P) => { const Q0 = tr(tau - dt); return new THREE.Vector3((P.pos[0] - Q0.pos[0]) / dt, (P.hipY - Q0.hipY) / dt, (P.pos[1] - Q0.pos[1]) / dt); };
   const hv = (tr, S) => { const S0 = solvePose(tr(tau - dt), null); return S.headPos.clone().sub(S0.headPos).divideScalar(dt); };
-  davi.apply(poseD, Pd, vel(C.davi, Pd), hv(C.davi, poseD), Pd.blink);
-  leo.apply(poseL, Pl, vel(C.leo, Pl), hv(C.leo, poseL), Pl.blink);
+  // right after a scene cut the look-back would cross the cut: zero the velocity there
+  const fresh = C.rounds.some((r) => t - r.t0 >= 0 && t - r.t0 < 0.12);
+  const Z = new THREE.Vector3();
+  davi.apply(poseD, Pd, fresh ? Z : vel(C.davi, Pd), fresh ? Z : hv(C.davi, poseD), Pd.blink);
+  leo.apply(poseL, Pl, fresh ? Z : vel(C.leo, Pl), fresh ? Z : hv(C.leo, poseL), Pl.blink);
 
   updateCamera(t);
   const { flash, ca } = updateFX(tau, t);
   updateTrails(tau, tracks);
-  // crowd motion (excitement after impacts)
-  const excite = clamp(0.15 + Math.max(0, 1 - Math.abs(tau - C.tK - 0.8) / 1.6) * 0.9 + Math.max(0, 1 - Math.abs(tau - C.tB - 0.3) / 0.8) * 0.4 + (tau > C.slapT ? 0.5 : 0), 0, 1.2);
+  const excite = excitement(t);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3();
   arena.crowd.forEach((c, i) => {
     const bob = Math.max(0, Math.sin(tau * 9 + c.ph)) * 0.08 * excite + Math.sin(tau * 1.3 + c.ph) * 0.01;
@@ -580,29 +827,43 @@ export function renderFrame(t) {
   });
   arena.bodies.instanceMatrix.needsUpdate = true; arena.heads.instanceMatrix.needsUpdate = true;
   arena.moteMat.uniforms.uTime.value = tau;
+  updateFlashes(t, excite);
 
   const ov = drawOverlay(t, poseD, poseL);
-  const g = grade.uniforms;
   g.uOverlay.value = ov ? 1 : 0;
   g.uTime.value = t; g.uFlash.value = flash; g.uCA.value = ca;
   const slow = timeSpeed(t);
   g.uSat.value = 1.0 - (1 - slow) * 0.25;
-  g.uFade.value = t >= CUT ? 1 : clamp((t - (CUT - 0.12)) / 0.12, 0, 1) * 0.35 + clamp((0.25 - t) / 0.25, 0, 1);
+  // fades: in from black at the start and after each card, a dip before each hard cut
+  let fade = clamp((0.3 - t) / 0.3, 0, 1);
+  for (const c of C.cards) {
+    fade = Math.max(fade, clamp((t - (c.t0 - 0.12)) / 0.12, 0, 1) * 0.35);
+    if (t >= c.t1) fade = Math.max(fade, clamp((c.t1 + 0.3 - t) / 0.3, 0, 1));
+  }
+  g.uFade.value = fade;
   composer.render();
 }
 
 // ---------------------------------------------------------------- API / playback
+const tOutOf = (e) => (e.tOutFixed !== undefined ? e.tOutFixed : unwarp(e.t));
 window.SCENE = {
   duration: DURATION, fps: FPS, renderFrame,
-  events: () => C.events.map((e) => ({ ...e, tOut: unwarp(e.t) })),
+  events: () => C.events.map((e) => ({ ...e, tOut: tOutOf(e) })).sort((a, b) => a.tOut - b.tOut),
+  meta: () => ({
+    duration: DURATION, cut: CUT, T1: C.T1, T2: C.T2, T3: C.T3, E1: C.E1, E2: C.E2,
+    dips: C.dips, cards: C.cards, rounds: C.rounds, score: C.score,
+    tB: unwarp(C.tB), tK: unwarp(C.tK), fall: unwarp(C.fallT), slap: unwarp(C.slapT),
+    shots: shots.map((s) => ({ t0: s.t0, t1: s.t1, type: s.type })),
+  }),
   debug: (t) => {
     const tau = warp(t);
     const Sd = solvePose(C.davi(tau), null), Sl = solvePose(C.leo(tau), null);
     const J = (S) => Object.fromEntries(Object.entries(S).filter(([k, v]) => v.isVector3).map(([k, v]) => [k, v.toArray().map((x) => +x.toFixed(3))]));
-    return { tau, davi: J(Sd), leo: J(Sl), contactB: globalThis.__contactB, punch: globalThis.__punch, contactK: globalThis.__contactK, tB: C.tB, tK: C.tK, tBout: unwarp(C.tB), tKout: unwarp(C.tK), fallOut: unwarp(C.fallT), slapOut: unwarp(C.slapT) };
+    return { tau, davi: J(Sd), leo: J(Sl), contactB: globalThis.__contactB, punch: globalThis.__punch, contactK: globalThis.__contactK };
   },
 };
 window.SCENE_READY = true;
+
 
 if (!RENDER) {
   const audio = document.getElementById('audio');

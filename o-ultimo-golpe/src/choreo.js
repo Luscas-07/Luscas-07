@@ -5,15 +5,15 @@ import { Seq, warp } from './anim.js';
 import { solvePose } from './fighter.js';
 
 const PI = Math.PI;
-const W = (t) => warp(t);
+let W = (t) => warp(t);
 
-function L2W(cx, cz, yaw, lx, lz) {
+export function L2W(cx, cz, yaw, lx, lz) {
   return [cx + lx * Math.cos(yaw) + lz * Math.sin(yaw), cz - lx * Math.sin(yaw) + lz * Math.cos(yaw)];
 }
 export function faceYaw(from, to) { return Math.atan2(-(to[1] - from[1]), to[0] - from[0]); }
 const fwd = (yaw) => [Math.cos(yaw), -Math.sin(yaw)];
 
-function stance(cx, cz, yaw, w = 0.5, south = false) {
+export function stance(cx, cz, yaw, w = 0.5, south = false) {
   const s = south ? -1 : 1;
   const front = L2W(cx, cz, yaw, 0.27, -0.11 * s), rear = L2W(cx, cz, yaw, -0.29, 0.13 * s);
   const fl = south ? rear : front, fr = south ? front : rear;
@@ -25,15 +25,15 @@ function stance(cx, cz, yaw, w = 0.5, south = false) {
   };
 }
 
-const RELAX = { handL: [0.02, -0.36, -0.26], handR: [0.02, -0.36, 0.26], elbL: [-1, -0.1, -0.3], elbR: [-1, -0.1, 0.3], rollL: 0, rollR: 0 };
-const GD = { handL: [0.3, 0.31, -0.1], handR: [0.15, 0.31, 0.1], elbL: [-0.1, -1, -0.5], elbR: [-0.3, -1, 0.45], rollL: 0.25, rollR: 0.25 };
-const GD_S = { handR: [0.3, 0.31, 0.1], handL: [0.15, 0.31, -0.1], elbR: [-0.1, -1, 0.5], elbL: [-0.3, -1, -0.45], rollL: 0.25, rollR: 0.25 };
-const GL = { handL: [0.33, 0.2, -0.13], handR: [0.15, 0.3, 0.11], elbL: [-0.1, -1, -0.45], elbR: [-0.3, -1, 0.45], rollL: 0.15, rollR: 0.3 };
-const ST = { hipY: 0.89, twist: -0.45, lean: 0.1, cLean: 0.08, cTwist: -0.05, hPitch: 0.12 };
-const ARMS = ['handL', 'handR', 'elbL', 'elbR', 'rollL', 'rollR'];
-const TORSO = ['pos', 'yaw', 'hipY', 'twist', 'lean', 'roll', 'cLean', 'cRoll', 'cTwist', 'hPitch', 'hYaw', 'hRoll'];
+export const RELAX = { handL: [0.02, -0.36, -0.26], handR: [0.02, -0.36, 0.26], elbL: [-1, -0.1, -0.3], elbR: [-1, -0.1, 0.3], rollL: 0, rollR: 0 };
+export const GD = { handL: [0.3, 0.31, -0.1], handR: [0.15, 0.31, 0.1], elbL: [-0.1, -1, -0.5], elbR: [-0.3, -1, 0.45], rollL: 0.25, rollR: 0.25 };
+export const GD_S = { handR: [0.3, 0.31, 0.1], handL: [0.15, 0.31, -0.1], elbR: [-0.1, -1, 0.5], elbL: [-0.3, -1, -0.45], rollL: 0.25, rollR: 0.25 };
+export const GL = { handL: [0.33, 0.2, -0.13], handR: [0.15, 0.3, 0.11], elbL: [-0.1, -1, -0.45], elbR: [-0.3, -1, 0.45], rollL: 0.15, rollR: 0.3 };
+export const ST = { hipY: 0.89, twist: -0.45, lean: 0.1, cLean: 0.08, cTwist: -0.05, hPitch: 0.12 };
+export const ARMS = ['handL', 'handR', 'elbL', 'elbR', 'rollL', 'rollR'];
+export const TORSO = ['pos', 'yaw', 'hipY', 'twist', 'lean', 'roll', 'cLean', 'cRoll', 'cTwist', 'hPitch', 'hYaw', 'hRoll'];
 
-function base(pos, yaw) {
+export function base(pos, yaw) {
   const lf = L2W(pos[0], pos[1], yaw, 0, -0.12), rf = L2W(pos[0], pos[1], yaw, 0, 0.12);
   return {
     pos: pos.slice(), yaw, hipY: 0.965, twist: 0, lean: 0.02, roll: 0, cLean: 0, cRoll: 0, cTwist: 0,
@@ -46,13 +46,18 @@ function base(pos, yaw) {
 
 const V3 = (a) => new THREE.Vector3().fromArray(a);
 
-export function buildChoreo() {
-  const events = [];   // audio events in tau
-  const fx = [];       // visual effects in tau
+// Final round (the original 12 s scene) built into shared sequences d / l,
+// starting at output time T. Returns global (tau) beat times.
+export function buildFinal(d, l, T, EV, FX) {
+  const tau0 = warp(T);
+  W = (t) => warp(T + t) - tau0;
+  d.off = l.off = tau0;
+  const events = { push: (e) => EV.push({ ...e, t: e.t + tau0 }) };
+  const fx = { push: (e) => FX.push({ ...e, t: e.t + tau0 }) };
   const ev = (type, t, o = {}) => events.push({ type, t, ...o });
 
   // ======================================================== DAVI (part A)
-  const d = new Seq(base([-1.02, 0], 0));
+  d.cut(0, base([-1.02, 0], 0));
   // 0–2 s: confrontation — steps into stance, raises guard
   const s1 = stance(-1.0, 0, 0, 0.45);
   d.hold(0.36, ...TORSO, ...ARMS);
@@ -103,7 +108,7 @@ export function buildChoreo() {
   const dTrackA = d.build();
 
   // ======================================================== LÉO
-  const l = new Seq(base([1.02, 0], PI));
+  l.cut(0, base([1.02, 0], PI));
   l.at(0.01, { fyL: PI + 0.12, fyR: PI - 0.12 });
   // cocky neck roll, then snaps into stance
   l.at(0.3, { hRoll: 0.28, hPitch: -0.05 }); l.at(0.6, { hRoll: -0.12 }); l.at(0.85, { hRoll: 0.06, hPitch: -0.04 });
@@ -328,19 +333,5 @@ export function buildChoreo() {
   d.at(7.0, { idle: 1 }); d.at(7.2, { idle: 0 }); d.at(tK + 0.8, { idle: 0 }); d.at(tK + 1.4, { idle: 1 });
   l.at(7.4, { idle: 1 }); l.at(7.6, { idle: 0.3 }); l.at(k + 1.6, { idle: 0.3 }); l.at(k + 2.2, { idle: 1.2 });
 
-  // footstep audio from foot keys
-  for (const [seq, who] of [[d, 'D'], [l, 'L']]) {
-    for (const foot of ['footL', 'footR']) {
-      const ks = seq.keys.filter((kk) => kk.f[foot]).sort((a, b) => a.t - b.t);
-      let prev = seq.defaults[foot];
-      for (const kk of ks) {
-        const v = kk.f[foot];
-        const dd = Math.hypot(v[0] - prev[0], v[2] - prev[2]);
-        if ((dd > 0.05 && v[1] < 0.14) || (prev[1] > 0.2 && v[1] < 0.14)) ev('step', kk.t, { gain: Math.min(1, 0.35 + dd * 0.8), who });
-        prev = v;
-      }
-    }
-  }
-
-  return { davi: d.build(), leo: l.build(), events, fx, tB, tK, fallT, slapT, D4, L4 };
+  return { tB: tB + tau0, tK: tK + tau0, fallT: fallT + tau0, slapT: slapT + tau0, D4, L4, tau0 };
 }

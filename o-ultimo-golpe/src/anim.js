@@ -30,17 +30,26 @@ function slopes(ts, ys) {
 
 // Sequence builder: author keys chronologically per parameter.
 export class Seq {
-  constructor(init) { this.defaults = clone(init); this.cur = clone(init); this.keys = []; }
+  constructor(init) { this.defaults = clone(init); this.cur = clone(init); this.keys = []; this.off = 0; }
   at(t, fields, e) {
-    const k = { t, f: clone(fields), e: e || null };
+    const k = { t: t + this.off, f: clone(fields), e: e || null };
     this.keys.push(k); Object.assign(this.cur, clone(fields)); return this;
   }
   hold(t, ...names) {
     const f = {}; for (const n of names) f[n] = clone(this.cur[n]);
-    this.keys.push({ t, f, e: null }); return this;
+    this.keys.push({ t: t + this.off, f, e: null }); return this;
+  }
+  // instantaneous jump (scene cut): hold everything just before t, then set fields at t
+  cut(t, fields) {
+    const before = makeTrack(this.defaults, this.keys)(t + this.off - 0.0005);
+    this.keys.push({ t: t + this.off - 0.0005, f: before, e: null });
+    const k = { t: t + this.off, f: clone({ ...this.cur, ...fields }), e: 'step', cut: true };
+    this.keys.push(k); Object.assign(this.cur, clone(fields)); return this;
   }
   get(n) { return clone(this.cur[n]); }
-  build() { return makeTrack(this.defaults, this.keys); }
+  // sampler in this sequence's LOCAL time (used while authoring contacts)
+  build() { const tr = makeTrack(this.defaults, this.keys), off = this.off; return (t) => tr(t + off); }
+  buildGlobal() { return makeTrack(this.defaults, this.keys); }
 }
 
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -55,11 +64,15 @@ export function makeTrack(defaults, keys) {
     for (const k of ks) {
       const v = isArr ? k.f[n].slice() : [k.f[n]];
       if (k.t <= 0) pts[0] = { t: 0, v, e: null };
-      else pts.push({ t: k.t, v, e: k.e });
+      else pts.push({ t: k.t, v, e: k.e, cut: !!k.cut });
     }
     const ts = pts.map((p) => p.t);
     const ms = [];
-    for (let c = 0; c < pts[0].v.length; c++) ms.push(slopes(ts, pts.map((p) => p.v[c])));
+    for (let c = 0; c < pts[0].v.length; c++) {
+      const m = slopes(ts, pts.map((p) => p.v[c]));
+      for (let i = 0; i < pts.length; i++) if (pts[i].cut || (pts[i + 1] && pts[i + 1].cut)) m[i] = 0;
+      ms.push(m);
+    }
     tracks[n] = { pts, ms, isArr, foot: /^foot[LR]$/.test(n) };
   }
   return function sample(t) {
@@ -104,7 +117,7 @@ function sampleTrack(tr, t) {
 
 // ---------------------------------------------------------------- time warp
 // Output time t -> animation time tau. Speed dips create hit-stops / slow motion.
-const DIPS = [
+let DIPS = [
   { a: 4.915, b: 5.02, s: 0.06, edge: 0.02 },   // block hit-stop
   { a: 7.86, b: 8.80, s: 0.36, edge: 0.12 },    // slow motion (spin kick)
   { a: 8.30, b: 8.42, s: 0.05 / 0.36, edge: 0.015 }, // impact hit-stop (multiplies)
@@ -124,13 +137,17 @@ function speed(t) {
 }
 function smooth01(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
 
-const WARP_DT = 1 / 2400, WARP_END = 13;
-const warpTable = (() => {
+const WARP_DT = 1 / 2400;
+let WARP_END = 13, warpTable;
+function buildWarp() {
   const n = Math.ceil(WARP_END / WARP_DT) + 1, tab = new Float64Array(n);
   let acc = 0;
   for (let i = 1; i < n; i++) { const t = (i - 0.5) * WARP_DT; acc += speed(t) * WARP_DT; tab[i] = acc; }
-  return tab;
-})();
+  warpTable = tab;
+}
+buildWarp();
+export function setDips(dips, end) { DIPS = dips; WARP_END = end; buildWarp(); }
+export function getDips() { return DIPS; }
 export function warp(t) {
   const x = clamp(t / WARP_DT, 0, warpTable.length - 1.001), i = Math.floor(x), f = x - i;
   return warpTable[i] + (warpTable[i + 1] - warpTable[i]) * f;

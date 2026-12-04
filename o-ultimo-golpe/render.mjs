@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, arr) => (v.startsWith('--') ? [...a, [v.slice(2), arr[i + 1]]] : a), []));
 const OUT = path.resolve(args.out || 'frames');
-const Wd = +(args.w || 1080), Ht = +(args.h || 1920), FPS = 30;
+const Wd = +(args.w || 1080), Ht = +(args.h || 1920), FPS = +(args.fps || 30);
 const workers = +(args.workers || 1);
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -29,8 +29,8 @@ const port = server.address().port;
 let jobs;
 if (args.times) jobs = args.times.split(',').map((t, i) => ({ t: +t, name: `still_${String(i).padStart(2, '0')}_${t}.jpg` }));
 else {
-  const from = +(args.from || 0), to = +(args.to || 12 * FPS);
-  jobs = []; for (let i = from; i < to; i++) jobs.push({ t: i / FPS, name: `f_${String(i).padStart(4, '0')}.jpg` });
+  const from = +(args.from || 0), to = +(args.to || 0) || null;
+  jobs = { from, to };
 }
 
 async function worker(k) {
@@ -41,7 +41,16 @@ async function worker(k) {
   await page.goto(`http://localhost:${port}/index.html?render=1&w=${Wd}&h=${Ht}${args.msaa ? '&msaa=' + args.msaa : ''}`);
   await page.waitForFunction(() => window.SCENE_READY === true, null, { timeout: 120000 });
   await page.evaluate(() => document.fonts.ready);
-  if (k === 0 && args.dump) fs.writeFileSync(path.join(OUT, 'events.json'), JSON.stringify(await page.evaluate(() => window.SCENE.events()), null, 1));
+  if (k === 0 && args.dump) {
+    fs.writeFileSync(path.join(OUT, 'events.json'), JSON.stringify(await page.evaluate(() => window.SCENE.events()), null, 1));
+    fs.writeFileSync(path.join(OUT, 'meta.json'), JSON.stringify(await page.evaluate(() => window.SCENE.meta()), null, 1));
+  }
+  if (!Array.isArray(jobs)) {
+    const dur = await page.evaluate(() => window.SCENE.duration);
+    const to = jobs.to || Math.round(dur * FPS);
+    const list = []; for (let i = jobs.from; i < to; i++) list.push({ t: i / FPS, name: `f_${String(i).padStart(5, '0')}.jpg` });
+    jobs = list;
+  }
   if (args.debug) { for (const t of args.debug.split(',')) console.log(t, JSON.stringify(await page.evaluate((t) => window.SCENE.debug(+t), t))); await browser.close(); return; }
   for (let j = k; j < jobs.length; j += workers) {
     const job = jobs[j];
