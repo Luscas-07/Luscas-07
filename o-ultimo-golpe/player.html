@@ -33,26 +33,35 @@ body.live main{display:none}body.live #stage{display:flex}body.live #ui{display:
 <body>
 <header>
   <h1>O ÚLTIMO <b>GOLPE</b></h1>
-  <button class="tab" id="bVideo" aria-pressed="true">Vídeo MP4</button>
+  <button class="tab" id="bOner" aria-pressed="true">Plano-sequência</button>
+  <button class="tab" id="bRounds" aria-pressed="false">3 rounds</button>
   <button class="tab" id="bLive" aria-pressed="false">3D em tempo real</button>
 </header>
-<main><video id="vid" src="o_ultimo_golpe.mp4" poster="poster.jpg" controls playsinline preload="metadata"></video></main>
+<main><video id="vid" src="o_ultimo_golpe_plano_sequencia.mp4" poster="poster_oner.jpg" controls playsinline preload="metadata"></video></main>
 <div id="stage"></div>
 <div id="ui"><span>▶ Assistir em 3D</span></div>
-<audio id="audio" src="audio.mp3" preload="auto"></audio>
-<footer>Animação 3D procedural em Three.js · 1080×1920 · 30 fps · 34 s · 3 rounds</footer>
+<audio id="audio" src="audio_oner.mp3" preload="auto"></audio>
+<footer id="foot">Plano-sequência · câmera na mão · Davi contra 4 · 1080×1920 · 30 fps · 17 s</footer>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }</script>
 <script>
 {
-  const bV = document.getElementById('bVideo'), bL = document.getElementById('bLive'), vid = document.getElementById('vid');
+  const tabs = { bOner: document.getElementById('bOner'), bRounds: document.getElementById('bRounds'), bLive: document.getElementById('bLive') };
+  const vid = document.getElementById('vid'), foot = document.getElementById('foot'), audio = document.getElementById('audio');
+  const films = {
+    bOner: { src: 'o_ultimo_golpe_plano_sequencia.mp4', poster: 'poster_oner.jpg', note: 'Plano-sequência · câmera na mão · Davi contra 4 · 1080×1920 · 30 fps · 17 s' },
+    bRounds: { src: 'o_ultimo_golpe.mp4', poster: 'poster.jpg', note: 'Versão em 3 rounds · 1080×1920 · 30 fps · 34 s' },
+  };
   let loaded = false;
-  bL.addEventListener('click', () => {
-    vid.pause(); document.body.classList.add('live'); bL.setAttribute('aria-pressed', 'true'); bV.setAttribute('aria-pressed', 'false');
-    if (!loaded) { loaded = true; window.__W = 720; window.__H = 1280; import('./src/main.js').then(() => dispatchEvent(new Event('resize'))); }
+  const press = (id) => { for (const k in tabs) tabs[k].setAttribute('aria-pressed', String(k === id)); };
+  for (const id of ['bOner', 'bRounds']) tabs[id].addEventListener('click', () => {
+    document.body.classList.remove('live'); audio.pause(); press(id);
+    const f = films[id]; if (!vid.src.endsWith(f.src)) { vid.pause(); vid.poster = f.poster; vid.src = f.src; }
+    foot.textContent = f.note;
   });
-  bV.addEventListener('click', () => {
-    document.body.classList.remove('live'); bV.setAttribute('aria-pressed', 'true'); bL.setAttribute('aria-pressed', 'false');
-    const a = document.getElementById('audio'); a.pause();
+  tabs.bLive.addEventListener('click', () => {
+    vid.pause(); document.body.classList.add('live'); press('bLive');
+    foot.textContent = 'Cena 3D renderizada ao vivo no navegador (Three.js) · plano-sequência';
+    if (!loaded) { loaded = true; window.__W = 720; window.__H = 1280; import('./src/oner.js').then(() => dispatchEvent(new Event('resize'))); }
   });
 }
 </script>

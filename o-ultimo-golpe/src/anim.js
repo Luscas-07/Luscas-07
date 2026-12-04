@@ -47,6 +47,13 @@ export class Seq {
     this.keys.push(k); Object.assign(this.cur, clone(fields)); return this;
   }
   get(n) { return clone(this.cur[n]); }
+  // like hold(), but holds the value the track really has at t (authoring order independent)
+  keep(t, ...names) {
+    const v = this.sample(t), f = {};
+    for (const n of names) f[n] = v[n];
+    this.keys.push({ t: t + this.off, f, e: null }); Object.assign(this.cur, clone(f)); return this;
+  }
+  sample(t) { return makeTrack(this.defaults, this.keys)(t + this.off); }
   // sampler in this sequence's LOCAL time (used while authoring contacts)
   build() { const tr = makeTrack(this.defaults, this.keys), off = this.off; return (t) => tr(t + off); }
   buildGlobal() { return makeTrack(this.defaults, this.keys); }

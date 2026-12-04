@@ -38,7 +38,7 @@ async function worker(k) {
   const page = await browser.newPage({ viewport: { width: Wd, height: Ht }, deviceScaleFactor: 1 });
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log(`[page ${k}]`, m.text()); });
   page.on('pageerror', (e) => console.log(`[pageerror ${k}]`, e.message));
-  await page.goto(`http://localhost:${port}/index.html?render=1&w=${Wd}&h=${Ht}${args.msaa ? '&msaa=' + args.msaa : ''}`);
+  await page.goto(`http://localhost:${port}/${args.page || "index.html"}?render=1&w=${Wd}&h=${Ht}${args.msaa ? '&msaa=' + args.msaa : ''}`);
   await page.waitForFunction(() => window.SCENE_READY === true, null, { timeout: 120000 });
   await page.evaluate(() => document.fonts.ready);
   if (k === 0 && args.dump) {

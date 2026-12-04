@@ -143,31 +143,34 @@ export class Fighter {
       mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
     };
     const k = cfg.bulk || 1;
-    // pelvis: hips, jacket skirt, belt + knot + tails
-    add(F.pelvis, sph(1), M.gi, 0, -0.03, 0, 0.13 * k, 0.12, 0.185 * k);
-    add(F.pelvis, new THREE.CylinderGeometry(0.168 * k, 0.205 * k, 0.21, 28, 1, true), M.gi, 0.0, -0.02, 0, 0.8, 1, 1);
-    add(F.pelvis, new THREE.CylinderGeometry(0.172 * k, 0.172 * k, 0.05, 28, 1, true), M.belt, 0, 0.075, 0, 0.8, 1, 1.0);
-    add(F.pelvis, new RoundedBoxGeometry(0.035, 0.05, 0.065, 2, 0.012), M.belt, 0.142 * k, 0.075, 0);
-    this.beltTails = new THREE.Group(); this.beltTails.position.set(0.145 * k, 0.06, 0); F.pelvis.add(this.beltTails);
-    for (const s of [-1, 1]) add(this.beltTails, new RoundedBoxGeometry(0.012, 0.24, 0.04, 1, 0.005), M.belt, 0.006, -0.12, s * 0.025, 1, 1, 1, s * 0.12, 0, 0);
-    // abdomen
-    add(F.abd, sph(1), M.gi, 0, 0.1, 0, 0.13 * k, 0.15, 0.172 * k);
-    // chest + shoulders + lapels
-    add(F.chest, sph(1, 28, 20), M.gi, -0.005, 0.07, 0, 0.13 * k, 0.21, 0.195 * k);
-    const sh = add(F.chest, new THREE.CapsuleGeometry(0.075 * k, 0.29 * k, 6, 16), M.gi, -0.012, 0.19, 0, 1, 1, 1, Math.PI / 2, 0, 0);
-    sh.scale.set(0.95, 1, 0.9);
-    // skin V at sternum
-    add(F.chest, sph(1), M.skin, 0.088 * k, 0.215, 0, 0.022, 0.06, 0.04);
-    for (const s of [-1, 1]) {
-      const a = new THREE.Vector3(0.085 * k, 0.29, s * 0.065), b = new THREE.Vector3(0.14 * k, -0.12, -s * 0.03);
-      const mid = a.clone().add(b).multiplyScalar(0.5), len = a.distanceTo(b);
-      const lap = add(F.chest, new RoundedBoxGeometry(0.016, 1, 0.052, 1, 0.006), M.trim, mid.x, mid.y, mid.z, 1, len, 1);
-      lap.quaternion.setFromUnitVectors(Y, b.clone().sub(a).normalize());
-      lap.rotateY(s * -0.35);
+    if (cfg.outfit) this.buildOutfit(F, add, k);
+    else {
+      // pelvis: hips, jacket skirt, belt + knot + tails
+      add(F.pelvis, sph(1), M.gi, 0, -0.03, 0, 0.13 * k, 0.12, 0.185 * k);
+      add(F.pelvis, new THREE.CylinderGeometry(0.168 * k, 0.205 * k, 0.21, 28, 1, true), M.gi, 0.0, -0.02, 0, 0.8, 1, 1);
+      add(F.pelvis, new THREE.CylinderGeometry(0.172 * k, 0.172 * k, 0.05, 28, 1, true), M.belt, 0, 0.075, 0, 0.8, 1, 1.0);
+      add(F.pelvis, new RoundedBoxGeometry(0.035, 0.05, 0.065, 2, 0.012), M.belt, 0.142 * k, 0.075, 0);
+      this.beltTails = new THREE.Group(); this.beltTails.position.set(0.145 * k, 0.06, 0); F.pelvis.add(this.beltTails);
+      for (const s of [-1, 1]) add(this.beltTails, new RoundedBoxGeometry(0.012, 0.24, 0.04, 1, 0.005), M.belt, 0.006, -0.12, s * 0.025, 1, 1, 1, s * 0.12, 0, 0);
+      // abdomen
+      add(F.abd, sph(1), M.gi, 0, 0.1, 0, 0.13 * k, 0.15, 0.172 * k);
+      // chest + shoulders + lapels
+      add(F.chest, sph(1, 28, 20), M.gi, -0.005, 0.07, 0, 0.13 * k, 0.21, 0.195 * k);
+      const sh = add(F.chest, new THREE.CapsuleGeometry(0.075 * k, 0.29 * k, 6, 16), M.gi, -0.012, 0.19, 0, 1, 1, 1, Math.PI / 2, 0, 0);
+      sh.scale.set(0.95, 1, 0.9);
+      // skin V at sternum
+      add(F.chest, sph(1), M.skin, 0.088 * k, 0.215, 0, 0.022, 0.06, 0.04);
+      for (const s of [-1, 1]) {
+        const a = new THREE.Vector3(0.085 * k, 0.29, s * 0.065), b = new THREE.Vector3(0.14 * k, -0.12, -s * 0.03);
+        const mid = a.clone().add(b).multiplyScalar(0.5), len = a.distanceTo(b);
+        const lap = add(F.chest, new RoundedBoxGeometry(0.016, 1, 0.052, 1, 0.006), M.trim, mid.x, mid.y, mid.z, 1, len, 1);
+        lap.quaternion.setFromUnitVectors(Y, b.clone().sub(a).normalize());
+        lap.rotateY(s * -0.35);
+      }
     }
     // neck + collar
     add(F.neck, new THREE.CylinderGeometry(0.052, 0.058, 0.12, 16), M.skin, 0.005, 0.03, 0);
-    add(F.chest, new THREE.TorusGeometry(0.078, 0.02, 8, 24), M.trim, 0.0, 0.27, 0, 1.05, 1, 1.15, Math.PI / 2, 0, 0);
+    if (!cfg.outfit) add(F.chest, new THREE.TorusGeometry(0.078, 0.02, 8, 24), M.trim, 0.0, 0.27, 0, 1.05, 1, 1.15, Math.PI / 2, 0, 0);
     // head
     this.buildHead(F.head, add);
     // hands
@@ -192,7 +195,8 @@ export class Fighter {
     const joint = (p, r, m) => {
       const mesh = new THREE.Mesh(sph(r, 16, 12), m); mesh.castShadow = true; g.add(mesh); this.segs.push({ mesh, p });
     };
-    for (const s of ['L', 'R']) {
+    if (cfg.outfit) this.outfitSegs(seg, joint, k);
+    else for (const s of ['L', 'R']) {
       seg('hip' + s, 'knee' + s, 0.09 * k, 0.072 * k, M.gi, -0.12, 1.03);
       joint('knee' + s, 0.071 * k, M.gi);
       seg('knee' + s, 'ankle' + s, 0.071 * k, 0.066 * k, M.gi, 0, 0.84);
@@ -204,6 +208,67 @@ export class Fighter {
       if (cfg.cuff) seg('elb' + s, 'wr' + s, 0.065 * k, 0.067 * k, M.trim, 0.56, 0.62);
       seg('elb' + s, 'wr' + s, 0.04, 0.032, M.skin, 0.3, 1.0);
       if (cfg.wrap) seg('elb' + s, 'wr' + s, 0.036, 0.036, M.wrap, 0.8, 1.02);
+    }
+  }
+
+  buildOutfit(F, add, k) {
+    const O = this.cfg.outfit, M = this.M;
+    M.top = mat(O.top, O.topRough ?? 0.72, { side: THREE.DoubleSide });
+    M.topTrim = mat(O.trim ?? O.top, 0.7);
+    M.pants = mat(O.pants, O.pantsRough ?? 0.85, { side: THREE.DoubleSide });
+    const fit = O.kind === 'rash' ? 0.94 : 1;
+    // hips + waistband (+ loose hem for shirts)
+    add(F.pelvis, sph(1), M.pants, 0, -0.03, 0, 0.125 * k, 0.12, 0.18 * k);
+    add(F.pelvis, new THREE.CylinderGeometry(0.162 * k, 0.17 * k, 0.07, 28, 1, true), M.pants, 0, 0.04, 0, 0.8, 1, 1);
+    if (O.kind !== 'rash') add(F.pelvis, new THREE.CylinderGeometry(0.16 * k, 0.178 * k, 0.11, 28, 1, true), M.top, 0, 0.085, 0, 0.82, 1, 1);
+    // abdomen + chest
+    add(F.abd, sph(1), M.top, 0, 0.11, 0, 0.125 * k * fit, 0.18, 0.17 * k * fit);
+    add(F.abd, sph(1), M.top, 0, -0.005, 0, 0.12 * k * fit, 0.09, 0.166 * k * fit);
+    add(F.chest, sph(1, 28, 20), M.top, -0.005, 0.07, 0, 0.13 * k * fit, 0.21, 0.195 * k * fit);
+    const shM = O.kind === 'tank' ? M.skin : M.top;
+    const sh = add(F.chest, new THREE.CapsuleGeometry(0.07 * k, 0.29 * k, 6, 16), shM, -0.012, 0.19, 0, 1, 1, 1, Math.PI / 2, 0, 0);
+    sh.scale.set(0.95, 1, 0.9);
+    if (O.kind === 'tank') for (const s of [-1, 1]) add(F.chest, new RoundedBoxGeometry(0.2, 0.05, 0.045, 1, 0.012), M.top, -0.005, 0.22, s * 0.085, 1, 1, 1, 0, 0, 0.0);
+    // crew collar
+    add(F.chest, new THREE.TorusGeometry(0.066, 0.012, 8, 24), M.topTrim, 0.005, 0.262, 0, 1.0, 1, 1.1, Math.PI / 2, 0, 0);
+    // print on the back (original marks)
+    if (O.print) {
+      const c = document.createElement('canvas'); c.width = c.height = 256;
+      const g = c.getContext('2d'); g.strokeStyle = g.fillStyle = O.printColor || '#e8e6e0'; g.lineCap = 'round';
+      if (O.print === 'mark') { g.lineWidth = 26; g.beginPath(); g.arc(128, 120, 70, -0.4, 3.9); g.stroke(); g.lineWidth = 20; g.beginPath(); g.moveTo(150, 120); g.quadraticCurveTo(110, 170, 140, 230); g.stroke(); g.beginPath(); g.arc(128, 120, 26, 0, 6.3); g.fill(); }
+      else if (O.print === 'stripes') { for (let i = 0; i < 4; i++) { g.save(); g.translate(128, 70 + i * 40); g.rotate(-0.12); g.fillRect(-90 + (i % 2) * 20, -9, 160 - (i % 2) * 40, 18); g.restore(); } }
+      else if (O.print === 'circle') { g.lineWidth = 18; g.beginPath(); g.arc(128, 128, 80, 0, 6.3); g.stroke(); g.font = '900 70px sans-serif'; g.textAlign = 'center'; g.fillText('07', 128, 152); }
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const pm = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+      const back = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16, Math.PI * 0.75, Math.PI * 0.5, Math.PI * 0.28, Math.PI * 0.4), pm);
+      back.position.set(-0.005, 0.07, 0); back.scale.set(0.133 * k * fit, 0.213, 0.198 * k * fit);
+      back.rotation.y = 0; F.chest.add(back);
+      // map canvas across the patch
+      const uv = back.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 1 - uv.getX(i), uv.getY(i));
+    }
+  }
+
+  outfitSegs(seg, joint, k) {
+    const O = this.cfg.outfit, M = this.M, a = O.arm || 1;
+    for (const s of ['L', 'R']) {
+      if (O.legs === 'shorts') {
+        seg('hip' + s, 'knee' + s, 0.095 * k, 0.085 * k, M.pants, -0.12, 0.82);
+        seg('hip' + s, 'knee' + s, 0.074 * k, 0.062 * k, M.skin, 0.5, 1.02);
+        joint('knee' + s, 0.058 * k, M.skin);
+        seg('knee' + s, 'ankle' + s, 0.058 * k, 0.04, M.skin, 0, 1.0);
+      } else {
+        seg('hip' + s, 'knee' + s, 0.088 * k, 0.072 * k, M.pants, -0.12, 1.03);
+        joint('knee' + s, 0.07 * k, M.pants);
+        seg('knee' + s, 'ankle' + s, 0.07 * k, 0.058 * k, M.pants, 0, 0.9);
+        seg('knee' + s, 'ankle' + s, 0.044, 0.038, M.skin, 0.6, 1.0);
+      }
+      joint('sh' + s, 0.062 * k * a, O.kind === 'tank' ? M.skin : M.top);
+      seg('sh' + s, 'elb' + s, 0.056 * k * a, 0.047 * a, M.skin, -0.05, 1.02);
+      if (O.kind === 'rash') seg('sh' + s, 'elb' + s, 0.061 * k * a, 0.053 * a, M.top, -0.05, 0.72);
+      if (O.kind === 'tee') seg('sh' + s, 'elb' + s, 0.07 * k * a, 0.069 * a, M.top, -0.08, 0.52);
+      joint('elb' + s, 0.046 * a, M.skin);
+      seg('elb' + s, 'wr' + s, 0.046 * a, 0.033, M.skin, 0, 1.0);
+      if (this.cfg.wrap) seg('elb' + s, 'wr' + s, 0.036, 0.036, M.wrap, 0.8, 1.02);
     }
   }
 
@@ -230,6 +295,15 @@ export class Fighter {
     add(H, sph(0.104, 32, 24), M.hair, -0.024, 0.138, 0, 1.0, 1.08, 0.86, 0, 0, 0.12);
     for (const s of [-1, 1]) add(H, sph(0.04, 16, 12), M.hair, -0.03, 0.12, s * 0.062, 1.2, 1.1, 0.5);
     if (c.bun) add(H, sph(0.034, 14, 10), M.hair, -0.075, 0.215, 0, 1, 0.9, 1);
+    if (c.beard) add(H, sph(0.068, 20, 14), M.hair, 0.014, 0.058, 0, 0.97, 0.8, 0.975);
+    if (c.longHair) {
+      add(H, sph(0.11, 20, 14), M.hair, -0.01, 0.16, 0, 1.08, 0.9, 1.06);
+      this.hair = new THREE.Group(); this.hair.position.set(-0.07, 0.17, 0); H.add(this.hair);
+      for (let i = 0; i < 9; i++) {
+        const z = (i / 8 - 0.5) * 0.19, len = 0.2 + 0.05 * Math.sin(i * 2.3);
+        add(this.hair, new THREE.CapsuleGeometry(0.028, len, 4, 8), M.hair, -0.02 - Math.abs(z) * 0.1, -len / 2, z, 1, 1, 1, z * 1.2, 0, 0.05 * Math.sin(i * 1.7));
+      }
+    }
     if (c.headband) {
       const hb = add(H, new THREE.TorusGeometry(0.1, 0.012, 8, 32), M.trim, -0.004, 0.165, 0, 1.03, 1, 0.84, Math.PI / 2, 0, 0.32);
       hb.rotation.order = 'ZXY';
@@ -259,7 +333,8 @@ export class Fighter {
       const loc = dir.applyMatrix4(inv).normalize();
       grp.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), loc);
     };
-    hang(this.beltTails, S.pelvis, vel, 0.16);
+    if (this.beltTails) hang(this.beltTails, S.pelvis, vel, 0.16);
+    if (this.hair) hang(this.hair, S.head, headVel, 0.12);
     if (this.hbTails) hang(this.hbTails, S.head, headVel, 0.2);
     const bl = 1 - blink * 0.92;
     for (const e of this.eyes) e.scale.set(1, bl, 1);

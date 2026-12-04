@@ -1,7 +1,29 @@
 # O Último Golpe — cena de luta em animação 3D
 
-Vídeo vertical 1080×1920, 30 fps (renderizado a 60 fps com motion blur), ~34 s, 3 rounds, com áudio: **[o_ultimo_golpe.mp4](o_ultimo_golpe.mp4)**
+Duas versões, ambas verticais 1080×1920, 30 fps, com áudio:
 
+- **[o_ultimo_golpe_plano_sequencia.mp4](o_ultimo_golpe_plano_sequencia.mp4)**: plano-sequência de ~17 s com câmera na mão, Davi contra 4 numa academia (renderizado a 90 fps, motion blur de 3 quadros).
+- **[o_ultimo_golpe.mp4](o_ultimo_golpe.mp4)**: versão em 3 rounds, ~34 s, com grafismos de transmissão (renderizada a 60 fps com motion blur).
+
+## Plano-sequência (Davi contra 4)
+Um único take sem cortes, no estilo de vídeo de equipe de dublês gravado no celular: o operador anda em volta da luta, chicoteia a câmera de um atacante para o outro e sente os impactos.
+
+| Parte | Arquivo | O que faz |
+|---|---|---|
+| Biblioteca de golpes | `src/moves.js` | Passos, guarda, jab, direto, ganchos, socos no corpo, aparar, agarrar o punho, esquiva, bloqueio alto, chutes (circular, frontal, baixo, joelhada), reações, quedas e levantar. Cada golpe mira um alvo calculado na pose do oponente |
+| Coreografia | `src/oner_choreo.js` | 8 trocas encadeadas: Léo (tank preta e vermelha), Caio (camiseta verde-água), Rafa (camiseta vinho), Beto (camiseta cinza). Termina numa projeção de quadril com Caio no tatame |
+| Cena e câmera | `src/oner.js` | Academia original (tatame azul de encaixe, faixa “CT Último Golpe”, prateleiras de treliça, TV, ring light, porta de madeira, cortina camuflada, saco de pancada), roupas de treino, operador de câmera simulado (molas em coordenadas de órbita, que desviam das pessoas e verificam a linha de visão), balanço, passo e tranco da câmera na mão, visual de câmera de celular |
+| Som | `audio_oner.py` | Foley perto do microfone, grunhidos de esforço sintetizados, empurrão, projeção, reação de quem assiste, pulso grave, reverb de sala pequena |
+
+```bash
+node render.mjs --page oner.html --out f90 --fps 90 --workers 4 --dump 1
+python3 audio_oner.py f90/events.json f90/meta.json oner.wav
+ffmpeg -framerate 90 -i f90/f_%05d.jpg -i oner.wav -vf "tmix=frames=3,select='not(mod(n\,3))',setpts=N/30/TB" -r 30 \
+  -c:v libx264 -crf 21 -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart -shortest o_ultimo_golpe_plano_sequencia.mp4
+```
+Página interativa: `oner.html` (ou a aba “3D em tempo real” em `player.html`).
+
+## Versão em 3 rounds
 Tudo é gerado por código, sem modelos 3D prontos e sem IA de vídeo:
 
 | Parte | Arquivo | O que faz |
